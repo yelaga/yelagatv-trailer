@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ReRGBi4E9/Mh1okAVHPhvizqLzBRPQQZA8DgVDsmYuM='; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+<title>Trailer</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style>
+</head>
+<body><script>(function () {
+    var frame;
+    function show() {
+        var id = location.hash.slice(1);
+        if (frame) document.body.removeChild(frame);
+        frame = undefined;
+        if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return;
+        var params = ['autoplay=1', 'controls=0', 'disablekb=1', 'fs=0', 'rel=0',
+            'iv_load_policy=3', 'modestbranding=1', 'playsinline=1',
+            'enablejsapi=1', 'origin=' + encodeURIComponent(location.origin)];
+        var next = document.createElement('iframe');
+        next.src = 'https://www.youtube-nocookie.com/embed/' + id + '?' + params.join('&');
+        next.allow = 'autoplay; encrypted-media';
+        next.setAttribute('frameborder', '0');
+        next.onload = function () {
+            next.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
+        };
+        frame = next;
+        document.body.appendChild(next);
+    }
+    window.addEventListener('message', function (event) {
+        if (!frame || event.source !== frame.contentWindow) return;
+        if (window.parent !== window) window.parent.postMessage(event.data, '*');
+    });
+    window.addEventListener('hashchange', show);
+    show();
+})();</script></body>
+</html>
