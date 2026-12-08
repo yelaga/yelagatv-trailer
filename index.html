@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ReRGBi4E9/Mh1okAVHPhvizqLzBRPQQZA8DgVDsmYuM='; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MXp0FflqKyfsr5fRPJYCGENXUonBAJCy7j6hlKPbhS8='; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
 <title>Trailer</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000}iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style>
 </head>
@@ -16,7 +16,7 @@
         frame = undefined;
         if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return;
         var params = ['autoplay=1', 'controls=0', 'disablekb=1', 'fs=0', 'rel=0',
-            'iv_load_policy=3', 'modestbranding=1', 'playsinline=1',
+            'iv_load_policy=3', 'cc_load_policy=0', 'modestbranding=1', 'playsinline=1',
             'enablejsapi=1', 'origin=' + encodeURIComponent(location.origin)];
         var next = document.createElement('iframe');
         next.src = 'https://www.youtube-nocookie.com/embed/' + id + '?' + params.join('&');
@@ -28,8 +28,18 @@
         frame = next;
         document.body.appendChild(next);
     }
+    function quiet(data) {
+        var m;
+        try { m = typeof data === 'string' ? JSON.parse(data) : data; } catch (e) { return; }
+        if (!m || !(m.event === 'onReady' || (m.event === 'onStateChange' && m.info === 1) ||
+            (m.event === 'infoDelivery' && m.info && m.info.playerState === 1))) return;
+        ['captions', 'cc'].forEach(function (module) {
+            frame && frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'unloadModule', args: [module] }), '*');
+        });
+    }
     window.addEventListener('message', function (event) {
         if (!frame || event.source !== frame.contentWindow) return;
+        quiet(event.data);
         if (window.parent !== window) window.parent.postMessage(event.data, '*');
     });
     window.addEventListener('hashchange', show);
