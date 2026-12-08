@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MXp0FflqKyfsr5fRPJYCGENXUonBAJCy7j6hlKPbhS8='; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+Gdb519xerVsdtvJLhVxUMtL08mBZod7itdnveXM3Is='; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
 <title>Trailer</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000}iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style>
 </head>
@@ -18,6 +18,9 @@
         var params = ['autoplay=1', 'controls=0', 'disablekb=1', 'fs=0', 'rel=0',
             'iv_load_policy=3', 'cc_load_policy=0', 'modestbranding=1', 'playsinline=1',
             'enablejsapi=1', 'origin=' + encodeURIComponent(location.origin)];
+        // The TV's Trailer button continues where the page trailer was.
+        var at = /[?&]t=([0-9]{1,5})(&|$)/.exec(location.search);
+        if (at) params.push('start=' + at[1]);
         var next = document.createElement('iframe');
         next.src = 'https://www.youtube-nocookie.com/embed/' + id + '?' + params.join('&');
         next.allow = 'autoplay; encrypted-media';
