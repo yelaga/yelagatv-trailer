@@ -4,22 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-D/jwV4WNfYpU3LF253Nv6hGUs6eHPDyKa73//MroPNk='; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-r8Bwo+B5+VlGoISJfMwNT2hUQ85VpPRc1Pi+gHk5azI='; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
 <title>Trailer</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000}iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style>
 </head>
 <body><script>(function () {
-    var frame, handshake, answered;
+    var frame, handshake, answered, sound;
+    // The TV's one command: sound on, for a trailer it started muted.
+    var unmute = JSON.stringify({ event: 'command', func: 'unMute', args: [], id: 1, channel: 'widget' });
     function show() {
         var id = location.hash.slice(1);
         if (frame) document.body.removeChild(frame);
         frame = undefined;
         clearInterval(handshake);
         answered = false;
+        sound = false;
         if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return;
         var params = ['autoplay=1', 'controls=0', 'disablekb=1', 'fs=0', 'rel=0',
             'iv_load_policy=3', 'cc_load_policy=0', 'modestbranding=1', 'playsinline=1',
-            'enablejsapi=1', 'origin=' + encodeURIComponent(location.origin)];
+            'enablejsapi=1', 'widgetid=1', 'origin=' + encodeURIComponent(location.origin)];
+        // A trailer the TV plays on its own starts muted, out of sight.
+        if (/[?&]m=1(&|$)/.test(location.search)) params.push('mute=1');
         // The TV's Trailer button continues where the page trailer was.
         var at = /[?&]t=([0-9]{1,5})(&|$)/.exec(location.search);
         if (at) params.push('start=' + at[1]);
@@ -27,17 +32,17 @@
         next.src = 'https://www.youtube-nocookie.com/embed/' + id + '?' + params.join('&');
         next.allow = 'autoplay; encrypted-media';
         next.setAttribute('frameborder', '0');
-        // YouTube's own handshake, repeated until the player answers: a single
-        // one is lost when the player is not ready yet, and no event comes.
+        // The TV learns that YouTube's page has loaded, and that this relay speaks.
         next.onload = function () {
-            var target = next;
-            clearInterval(handshake);
-            handshake = setInterval(function () {
-                if (target.contentWindow) target.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
-            }, 250);
+            if (next === frame && window.parent !== window) window.parent.postMessage(JSON.stringify({ event: 'relayLoaded' }), '*');
         };
         frame = next;
         document.body.appendChild(next);
+        // YouTube's own handshake, from the start and repeated until the player
+        // answers: a single one is lost while the player is not ready yet.
+        handshake = setInterval(function () {
+            if (next.contentWindow) next.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+        }, 250);
     }
     function quiet(data) {
         var m;
@@ -52,6 +57,11 @@
         });
     }
     window.addEventListener('message', function (event) {
+        if (frame && event.source === window.parent && event.data === unmute) {
+            sound = true;
+            frame.contentWindow.postMessage(unmute, '*');
+            return;
+        }
         if (!frame || event.source !== frame.contentWindow) return;
         if (!answered) {
             answered = true;
@@ -59,6 +69,8 @@
             ['onStateChange', 'onError'].forEach(function (name) {
                 frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: [name], id: 1, channel: 'widget' }), '*');
             });
+            // Asked for its sound before it was ready: again, now.
+            if (sound) frame.contentWindow.postMessage(unmute, '*');
         }
         quiet(event.data);
         if (window.parent !== window) window.parent.postMessage(event.data, '*');
