@@ -4,14 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-r8Bwo+B5+VlGoISJfMwNT2hUQ85VpPRc1Pi+gHk5azI='; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AaUlt2TCWrWCXhWNgoekwwiFxvWAJtpHvCO6gtVUsi8='; style-src 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
 <title>Trailer</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000}iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style>
 </head>
 <body><script>(function () {
     var frame, handshake, answered, sound;
-    // The TV's one command: sound on, for a trailer it started muted.
-    var unmute = JSON.stringify({ event: 'command', func: 'unMute', args: [], id: 1, channel: 'widget' });
+    function command(func, args) {
+        return JSON.stringify({ event: 'command', func: func, args: args || [], id: 1, channel: 'widget' });
+    }
+    var unmute = command('unMute');
+    // The TV's commands, and nothing else, rebuilt before they reach the
+    // player: sound on and off, stop, and its next trailer in this same
+    // player (a video ID only), so the next trailer loads no page again.
+    function fromTv(data) {
+        var m, next;
+        try { m = typeof data === 'string' ? JSON.parse(data) : undefined; } catch (e) { return; }
+        if (!m || m.event !== 'command' || !(m.args instanceof Array)) return;
+        if ((m.func === 'mute' || m.func === 'unMute' || m.func === 'stopVideo') && !m.args.length) return command(m.func);
+        next = m.args[0];
+        if (m.func === 'loadVideoById' && m.args.length === 1 && next && typeof next.videoId === 'string' &&
+            /^[A-Za-z0-9_-]{6,20}$/.test(next.videoId)) return command(m.func, [{ videoId: next.videoId, startSeconds: 0 }]);
+    }
     function show() {
         var id = location.hash.slice(1);
         if (frame) document.body.removeChild(frame);
@@ -32,9 +46,10 @@
         next.src = 'https://www.youtube-nocookie.com/embed/' + id + '?' + params.join('&');
         next.allow = 'autoplay; encrypted-media';
         next.setAttribute('frameborder', '0');
-        // The TV learns that YouTube's page has loaded, and that this relay speaks.
+        // The TV learns that YouTube's page has loaded, that this relay speaks,
+        // and that it takes the TV's next trailer.
         next.onload = function () {
-            if (next === frame && window.parent !== window) window.parent.postMessage(JSON.stringify({ event: 'relayLoaded' }), '*');
+            if (next === frame && window.parent !== window) window.parent.postMessage(JSON.stringify({ event: 'relayLoaded', reuse: true }), '*');
         };
         frame = next;
         document.body.appendChild(next);
@@ -57,9 +72,11 @@
         });
     }
     window.addEventListener('message', function (event) {
-        if (frame && event.source === window.parent && event.data === unmute) {
-            sound = true;
-            frame.contentWindow.postMessage(unmute, '*');
+        var asked = frame && event.source === window.parent ? fromTv(event.data) : undefined;
+        if (asked) {
+            if (asked === unmute) sound = true;
+            if (asked === command('mute')) sound = false;
+            frame.contentWindow.postMessage(asked, '*');
             return;
         }
         if (!frame || event.source !== frame.contentWindow) return;
